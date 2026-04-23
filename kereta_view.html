@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kereta Booking Dashboard - Demo</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        /* COMPRESSED DASHBOARD CSS */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f0fdfa; color: #334155; padding: 24px; min-height: 100vh; position: relative; }
+        .back-btn { position: absolute; top: 20px; left: 20px; background: #0f766e; color: white; text-decoration: none; padding: 10px 20px; border-radius: 8px; font-weight: bold; transition: 0.3s; }
+        .back-btn:hover { background: #115e59; }
+        
+        .container { max-width: 1200px; margin: 40px auto 0; }
+        .header { text-align: center; margin-bottom: 30px; }
+        .header h1 { color: #0f766e; font-size: 2.5rem; margin-bottom: 8px; }
+        .header p { color: #0d9488; font-size: 1.1rem; }
+
+        /* Stats Grid */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .stat-card { background: white; padding: 24px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border: 1px solid #ccfbf1; border-left: 5px solid #0f766e; }
+        .stat-title { color: #64748b; font-size: 0.9rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+        .stat-value { font-size: 2.2rem; font-weight: bold; color: #0f766e; }
+
+        /* Table Area */
+        .table-container { background: white; border-radius: 16px; padding: 24px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); overflow-x: auto; border: 1px solid #ccfbf1; }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th { background: #f8fafc; padding: 16px; color: #475569; font-weight: 600; border-bottom: 2px solid #e2e8f0; white-space: nowrap; }
+        td { padding: 16px; border-bottom: 1px solid #f1f5f9; color: #334155; }
+        tr:hover td { background: #f0fdfa; cursor: pointer; }
+        .plat-badge { background: #0ea5e9; color: white; padding: 4px 10px; border-radius: 6px; font-weight: bold; font-size: 0.85rem; }
+        .plat-badge.vax { background: #f59e0b; }
+        .view-btn { background: #0f766e; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: 600; }
+        .view-btn:hover { background: #115e59; }
+
+        /* Modal Styles */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); display: none; justify-content: center; align-items: center; z-index: 1000; backdrop-filter: blur(4px); padding: 20px; }
+        .modal-overlay.active { display: flex; }
+        .modal-content { background: white; width: 100%; max-width: 700px; border-radius: 16px; overflow: hidden; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); max-height: 90vh; display: flex; flex-direction: column; }
+        .modal-header { background: #0f766e; color: white; padding: 20px; display: flex; justify-content: space-between; align-items: center; }
+        .modal-header h2 { margin: 0; font-size: 1.5rem; }
+        .close-btn { background: none; border: none; color: white; font-size: 1.8rem; cursor: pointer; line-height: 1; }
+        .modal-body { padding: 24px; overflow-y: auto; }
+        
+        .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+        .detail-item { background: #f8fafc; padding: 16px; border-radius: 8px; border: 1px solid #e2e8f0; }
+        .detail-label { display: block; font-size: 0.85rem; color: #64748b; font-weight: 600; margin-bottom: 4px; }
+        .detail-value { font-size: 1rem; color: #0f172a; font-weight: 500; word-break: break-word; }
+        
+        .docs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+        .doc-box { border: 2px dashed #cbd5e1; border-radius: 8px; padding: 10px; text-align: center; }
+        .doc-box img { max-width: 100%; max-height: 150px; object-fit: contain; border-radius: 4px; }
+        .doc-box a { color: #0f766e; text-decoration: underline; font-weight: bold; font-size: 0.9rem; }
+        
+        .sig-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 15px; text-align: center; }
+        .sig-box img { max-width: 100%; max-height: 120px; }
+
+        @media (max-width: 768px) {
+            .detail-grid, .docs-grid { grid-template-columns: 1fr; }
+            .back-btn { top: 10px; left: 10px; padding: 8px 12px; font-size: 14px; }
+            .header h1 { font-size: 2rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <a href="home.html" class="back-btn">← Back to Menu</a>
+
+    <div class="container">
+        <div class="header">
+            <h1>🚗 Tempahan kereta</h1>
+            <p>Company Vehicle Usage & Logs</p>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-title">Total Bookings</div>
+                <div class="stat-value" id="stat-total">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-title">Total Passengers Logged</div>
+                <div class="stat-value" id="stat-passengers">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-title">Most Requested Vehicle</div>
+                <div class="stat-value" id="stat-vehicle">-</div>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Driver Name</th>
+                        <th>Vehicle Plat</th>
+                        <th>Destination</th>
+                        <th>Pax</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <tr><td colspan="6" style="text-align: center; padding: 40px; color: #64748b;">Loading fleet data...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="detailsModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Booking Details</h2>
+                <button class="close-btn" onclick="closeModal()">×</button>
+            </div>
+            <div class="modal-body" id="modalBody">
+                </div>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://rmadjcrmsyzdmbwqayoh.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_YPg3_NW8sxxDSca7_U8asA_qS7V3d7C';
+        const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let allRecords = [];
+
+        async function loadData() {
+            try {
+                const { data, error } = await db.from('kereta_records').select('*').order('created_at', { ascending: false });
+                if (error) throw error;
+                
+                allRecords = data;
+                updateStats(data);
+                renderTable(data);
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                document.getElementById('tableBody').innerHTML = `<tr><td colspan="6" style="color:red; text-align:center;">Failed to load data.</td></tr>`;
+            }
+        }
+
+        function updateStats(data) {
+            document.getElementById('stat-total').textContent = data.length;
+            
+            const totalPax = data.reduce((sum, record) => sum + (parseInt(record.bil_penumpang) || 0), 0);
+            document.getElementById('stat-passengers').textContent = totalPax;
+
+            // Calculate Most Used Vehicle
+            const vaxCount = data.filter(r => String(r.no_plat).includes('VAX')).length;
+            const bmuCount = data.filter(r => String(r.no_plat).includes('BMU')).length;
+            
+            if (data.length === 0) {
+                document.getElementById('stat-vehicle').textContent = "None";
+            } else if (vaxCount > bmuCount) {
+                document.getElementById('stat-vehicle').textContent = "VAX 107";
+            } else if (bmuCount > vaxCount) {
+                document.getElementById('stat-vehicle').textContent = "BMU 4422";
+            } else {
+                document.getElementById('stat-vehicle').textContent = "Even Split";
+            }
+        }
+
+        function renderTable(data) {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+
+            if (data.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 40px;">No bookings found.</td></tr>`;
+                return;
+            }
+
+            data.forEach(record => {
+                const isVax = String(record.no_plat).includes('VAX');
+                const badgeClass = isVax ? 'plat-badge vax' : 'plat-badge';
+                const dateStr = new Date(record.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+
+                const tr = document.createElement('tr');
+                tr.onclick = () => openModal(record.id);
+                tr.innerHTML = `
+                    <td style="font-weight:500;">${dateStr}</td>
+                    <td style="font-weight:600;">${record.nama_pemandu || 'Unknown'}</td>
+                    <td><span class="${badgeClass}">${record.no_plat || 'N/A'}</span></td>
+                    <td style="max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${record.destinasi || 'N/A'}</td>
+                    <td style="text-align:center; font-weight:bold;">${record.bil_penumpang || 0}</td>
+                    <td><button class="view-btn">View Log</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function openModal(id) {
+            const record = allRecords.find(r => r.id === id);
+            if (!record) return;
+
+            const dateStr = new Date(record.created_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+            
+            // Format Documents
+            const lesenHtml = record.lesen_url 
+                ? (record.lesen_url.endsWith('.pdf') ? `<a href="${record.lesen_url}" target="_blank">📄 View PDF Lesen</a>` : `<a href="${record.lesen_url}" target="_blank"><img src="${record.lesen_url}" alt="Lesen"></a>`)
+                : `<span style="color:#94a3b8">No Lesen Uploaded</span>`;
+
+            const icHtml = record.ic_url 
+                ? (record.ic_url.endsWith('.pdf') ? `<a href="${record.ic_url}" target="_blank">📄 View PDF IC</a>` : `<a href="${record.ic_url}" target="_blank"><img src="${record.ic_url}" alt="IC"></a>`)
+                : `<span style="color:#94a3b8">No IC Uploaded</span>`;
+
+            const sigHtml = record.signature_data 
+                ? `<img src="${record.signature_data}" alt="Signature">` 
+                : `<span style="color:#94a3b8">No Signature Provided</span>`;
+
+            document.getElementById('modalBody').innerHTML = `
+                <div class="detail-grid">
+                    <div class="detail-item"><span class="detail-label">Driver Name</span><span class="detail-value">${record.nama_pemandu}</span></div>
+                    <div class="detail-item"><span class="detail-label">Phone Number</span><span class="detail-value">${record.no_telefon}</span></div>
+                    <div class="detail-item"><span class="detail-label">Vehicle</span><span class="detail-value" style="color:#0f766e; font-weight:bold;">${record.no_plat}</span></div>
+                    <div class="detail-item"><span class="detail-label">Booking Date</span><span class="detail-value">${dateStr}</span></div>
+                </div>
+
+                <div class="detail-grid" style="grid-template-columns: 1fr;">
+                    <div class="detail-item"><span class="detail-label">Destination</span><span class="detail-value">${record.destinasi}</span></div>
+                    <div class="detail-item"><span class="detail-label">Purpose (Tujuan)</span><span class="detail-value">${record.tujuan}</span></div>
+                </div>
+
+                <div class="detail-grid">
+                    <div class="detail-item"><span class="detail-label">Total Passengers</span><span class="detail-value">${record.bil_penumpang} Pax</span></div>
+                    <div class="detail-item"><span class="detail-label">Passenger Names</span><span class="detail-value">${record.nama_penumpang || 'None'}</span></div>
+                </div>
+
+                <h3 style="color:#0f766e; margin: 20px 0 10px; font-size: 1.1rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 5px;">Attached Documents</h3>
+                
+                <div class="docs-grid">
+                    <div class="doc-box"><span class="detail-label">Driver's License (Lesen)</span><br>${lesenHtml}</div>
+                    <div class="doc-box"><span class="detail-label">Identity Card (IC)</span><br>${icHtml}</div>
+                </div>
+
+                <div class="sig-box">
+                    <span class="detail-label">Applicant Signature</span>
+                    ${sigHtml}
+                </div>
+            `;
+
+            document.getElementById('detailsModal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('detailsModal').classList.remove('active');
+        }
+
+        // Close modal when clicking outside
+        document.getElementById('detailsModal').addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+
+        // Run
+        loadData();
+    </script>
+</body>
+</html>

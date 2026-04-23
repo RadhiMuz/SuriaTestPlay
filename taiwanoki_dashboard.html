@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Taiwanoki Dashboard - Demo</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        /* COMPRESSED CSS */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, sans-serif; background: linear-gradient(to bottom, #e0f2fe, #dcfce7); min-height: 100vh; padding: 24px; position: relative;}
+        .container { max-width: 1200px; margin: 0 auto; }
+        .back-btn { position: absolute; top: 20px; left: 20px; background: #166534; color: white; text-decoration: none; padding: 10px 20px; border-radius: 8px; font-weight: bold; transition: 0.3s; }
+        .back-btn:hover { background: #15803d; }
+        .header { text-align: center; margin-bottom: 32px; padding-top: 20px; }
+        .header h1 { font-size: 2.5rem; font-weight: bold; color: #166534; margin-bottom: 8px; }
+        .header p { color: #16a34a; font-size: 1.1rem; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 32px; }
+        .stat-card { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid #dcfce7; }
+        .stat-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .stat-icon { width: 20px; height: 20px; }
+        .stat-title { font-weight: 600; color: #374151; }
+        .stat-value { font-size: 2rem; font-weight: bold; }
+        .stat-value.red { color: #dc2626; } .stat-value.orange { color: #ea580c; } .stat-value.yellow { color: #ca8a04; }
+        .main-content { display: flex; gap: 32px; }
+        .tree-container { flex: 1; background: white; border-radius: 16px; padding: 24px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); border: 1px solid #dcfce7; display: flex; flex-direction: column; align-items: center; }
+        .tree-svg-wrapper { width: 100%; display: flex; justify-content: center; }
+        .tree-svg { width: 100%; height: auto; max-width: 600px; }
+        .leaf, .fruit { cursor: grab; transition: filter 0.2s ease; }
+        .leaf:hover, .fruit:hover { filter: brightness(1.1) drop-shadow(3px 4px 6px rgba(0,0,0,0.3)); }
+        .leaf:active, .fruit:active { cursor: grabbing; }
+        .leaf.dragging, .fruit.dragging { opacity: 0.8; z-index: 1000; }
+        .legend { margin-top:20px; display:grid; grid-template-columns:1fr; gap:20px; font-size:14px; width: 100%; }
+        .legend h4 { font-weight:600; color:#166534; margin-bottom:12px; }
+        .legend-item { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+        .legend-color { width:12px; height:12px; border-radius:2px; }
+        .details-panel { width:320px; background:white; border-radius:16px; padding:24px; box-shadow:0 4px 6px rgba(0,0,0,0.1); border:1px solid #dcfce7; height:fit-content; max-height: 80vh; overflow-y: auto; }
+        .details-title { font-size:1.25rem; font-weight:bold; color:#166534; margin-bottom:16px; }
+        .item-type { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+        .item-title { font-weight:600; color:#1f2937; margin-bottom:16px; }
+        .item-details { display:flex; flex-direction:column; gap:8px; }
+        .detail-row { display:flex; justify-content:space-between; align-items:flex-start; padding: 4px 0; }
+        .detail-label { color:#6b7280; font-size: 0.9rem; }
+        .detail-value { font-weight:500; text-align: right; max-width: 60%; word-wrap: break-word; }
+        .detail-value.full-width { max-width: 100%; text-align: left; margin-top: 4px; }
+        .action-button { width:100%; background:#16a34a; color:white; padding:12px 16px; border:none; border-radius:8px; cursor:pointer; font-weight:500; margin-top:16px; transition:background-color 0.2s; }
+        .action-button:hover { background:#15803d; }
+        .empty-state { text-align:center; color:#6b7280; padding:32px 0; }
+        .empty-icon { font-size:3rem; margin-bottom:8px; }
+        .filters { margin-bottom:20px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+        .filter-group { display: flex; flex-direction: column; gap: 2px; }
+        .filter-group label { font-weight:600; color:#166534; font-size: 0.9rem; }
+        .filter-group select, .filter-group input { padding:8px 12px; border-radius:6px; border:1px solid #d1d5db; font-size: 0.95rem; }
+        .filter-wrapper { margin-bottom: 16px; }
+        .toggle-button { background: #16a34a; color: white; font-weight: 500; padding: 10px 16px; border: none; border-radius: 8px; cursor: pointer; margin-bottom: 8px; transition: background-color 0.2s; }
+        .toggle-button:hover { background: #15803d; }
+        .collapsible { max-height: 0; overflow: hidden; transition: max-height 0.4s ease, opacity 0.3s ease; opacity: 0; }
+        .collapsible.open { max-height: 500px; opacity: 1; }
+        
+        @media (max-width: 1024px) { .main-content { flex-direction: column; gap: 24px; } .details-panel { width: 100%; max-height: none; } }
+        @media (max-width: 768px) { body { padding: 16px; } .header h1 { font-size: 1.8rem; } .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; } .stat-card { padding: 16px; } .stat-value { font-size: 1.75rem; } .tree-container { padding: 8px; border-radius: 12px; } .leaf, .fruit { cursor: pointer; } .legend { margin-top: 12px; font-size: 13px; padding: 12px; background: #f0fdf4; border-radius: 8px; } .details-panel { padding: 16px; } .filters { gap: 8px; margin-bottom: 12px; } .filter-group { width: 100%; } .filter-group select, .filter-group input { width: 100%; } #apply-filters, #clear-filters { width: 100% !important; margin-top: 8px !important; } .back-btn { top: 10px; left: 10px; padding: 8px 12px; font-size: 14px;} }
+    </style>
+</head>
+<body>
+    <a href="home.html" class="back-btn">← Back to Menu</a>
+    
+    <div class="container">
+        <div class="header">
+            <h1>🌳 Taiwanoki Dashboard</h1>
+            <p>🍃 Leaves = Issues • 🍎 Fruits = Suggestions</p>
+        </div>
+        
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-header">
+                    <svg class="stat-icon" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" fill="none"/><line x1="12" y1="8" x2="12" y2="12" stroke="currentColor" stroke-width="2"/><line x1="12" y1="16" x2="12.01" y2="16" stroke="currentColor" stroke-width="2"/></svg>
+                    <span class="stat-title">Open Issues</span>
+                </div>
+                <div class="stat-value red" id="open-issues">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-header">
+                    <svg class="stat-icon" fill="currentColor" viewBox="0 0 24 24"><polyline points="22,12 18,12 15,21 9,3 6,12 2,12" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+                    <span class="stat-title">In Progress</span>
+                </div>
+                <div class="stat-value orange" id="in-progress">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-header">
+                    <svg class="stat-icon" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" fill="none"/><polyline points="5,12 10,17 19,8" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+                    <span class="stat-title">Closed Issues</span>
+                </div>
+                <div class="stat-value" style="color: #a8784d;" id="closed-issues">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-header">
+                    <svg class="stat-icon" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="9" r="7" stroke="currentColor" stroke-width="2" fill="none"/><polyline points="9,22 12,18 15,22" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+                    <span class="stat-title">Suggestions</span>
+                </div>
+                <div class="stat-value yellow" id="suggestions">0</div>
+            </div>
+        </div>
+
+        <div class="filter-wrapper">
+            <button id="toggle-filters" class="toggle-button">🔍 Show Filters</button>
+            <div class="filters collapsible">
+                <div class="filter-group">
+                    <label for="employee-id-filter">Employee ID</label>
+                    <input type="text" id="employee-id-filter" placeholder="Enter ID"/>
+                </div>
+                <div class="filter-group">
+                    <label for="department-filter">Department</label>
+                    <select id="department-filter"><option value="">All</option></select>
+                </div>
+                <div class="filter-group">
+                    <label for="issue-type-filter">Issue Type</label>
+                    <select id="issue-type-filter"><option value="">All</option></select>
+                </div>
+                <div class="filter-group">
+                    <label for="month-filter">Month</label>
+                    <input type="month" id="month-filter"/>
+                </div>
+                <div class="filter-group">
+                    <label for="day-filter">Day</label>
+                    <input type="date" id="day-filter"/>
+                </div>
+                <button id="apply-filters" class="action-button" style="width: auto; margin-top: 20px;">Apply Filters</button>
+                <button id="clear-filters" class="action-button" style="width: auto; margin-top: 20px; background: #6b7280;">Clear</button>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="tree-container">
+                <div class="tree-svg-wrapper">
+                    <svg class="tree-svg" width="600" height="520" viewBox="0 0 600 520" preserveAspectRatio="xMidYMid meet">
+                        <defs>
+                            <linearGradient id="trunkGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                                <stop offset="0%" stop-color="#654321"/>
+                                <stop offset="50%" stop-color="#8B6914"/>
+                                <stop offset="100%" stop-color="#4a3728"/>
+                            </linearGradient>
+                            <radialGradient id="canopyGradient" cx="50%" cy="40%" r="60%">
+                                <stop offset="0%" stop-color="#6ee7b7"/><stop offset="30%" stop-color="#4ade80"/><stop offset="60%" stop-color="#22c55e"/><stop offset="100%" stop-color="#15803d"/>
+                            </radialGradient>
+                            <radialGradient id="leafBrown" cx="35%" cy="35%" r="65%">
+                                <stop offset="0%" stop-color="#d4a574"/><stop offset="40%" stop-color="#a8784d"/><stop offset="70%" stop-color="#7a5633"/><stop offset="100%" stop-color="#4a3422"/>
+                            </radialGradient>
+                            <radialGradient id="leafYellow" cx="35%" cy="35%" r="65%">
+                                <stop offset="0%" stop-color="#fde68a"/><stop offset="40%" stop-color="#fbbf24"/><stop offset="70%" stop-color="#d97706"/><stop offset="100%" stop-color="#92400e"/>
+                            </radialGradient>
+                            <radialGradient id="leafOrange" cx="35%" cy="35%" r="65%">
+                                <stop offset="0%" stop-color="#fcd19b"/><stop offset="40%" stop-color="#f97316"/><stop offset="70%" stop-color="#c2410c"/><stop offset="100%" stop-color="#7c2d12"/>
+                            </radialGradient>
+                            <radialGradient id="appleRed" cx="30%" cy="30%" r="80%">
+                                <stop offset="0%" stop-color="#fecaca"/><stop offset="20%" stop-color="#f87171"/><stop offset="50%" stop-color="#dc2626"/><stop offset="75%" stop-color="#991b1b"/><stop offset="100%" stop-color="#7f1d1d"/>
+                            </radialGradient>
+                            <filter id="shadow">
+                                <feGaussianBlur in="SourceAlpha" stdDeviation="2"/>
+                                <feOffset dx="2" dy="3" result="offsetblur"/>
+                                <feComponentTransfer><feFuncA type="linear" slope="0.3"/></feComponentTransfer>
+                                <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+                            </filter>
+                        </defs>
+                        
+                        <ellipse cx="300" cy="505" rx="280" ry="12" fill="#000000" opacity="0.08"/>
+                        <ellipse cx="300" cy="495" rx="260" ry="18" fill="#86efac" opacity="0.8"/>
+                        <ellipse cx="300" cy="490" rx="230" ry="15" fill="#4ade80" opacity="0.9"/>
+                        
+                        <g opacity="0.6">
+                            <path d="M180 485 Q182 475 184 485" stroke="#16a34a" stroke-width="2" fill="none"/>
+                            <path d="M190 490 Q192 480 194 490" stroke="#22c55e" stroke-width="1.5" fill="none"/>
+                            <path d="M420 487 Q422 477 424 487" stroke="#16a34a" stroke-width="2" fill="none"/>
+                            <path d="M410 492 Q412 482 414 492" stroke="#22c55e" stroke-width="1.5" fill="none"/>
+                        </g>
+                        
+                        <path d="M270 320 Q275 315 285 315 Q295 313 300 315 Q305 313 315 315 Q325 315 330 320 L335 490 Q330 495 315 495 Q300 497 285 495 Q270 495 265 490 Z" fill="url(#trunkGradient)" stroke="#2d1810" stroke-width="1.5"/>
+                        
+                        <ellipse id="tree-canopy" cx="300" cy="200" rx="220" ry="180" fill="url(#canopyGradient)" stroke="#15803d" stroke-width="2" opacity="0.99" filter="url(#shadow)"/>
+                        
+                        <g id="leaves-container"></g>
+                        <g id="fruits-container"></g>
+                    </svg>
+                </div>
+                <div class="legend">
+                    <div>
+                        <h4>🍃 Issues & Suggestions</h4>
+                        <div class="legend-item"><div class="legend-color" style="background:#a8784d;"></div><span>Closed Issue (Ground)</span></div>
+                        <div class="legend-item"><div class="legend-color" style="background:#fb923c;"></div><span>In Progress Issue (Tree)</span></div>
+                        <div class="legend-item"><div class="legend-color" style="background:#fbbf24;"></div><span>Open Issue (Tree)</span></div>
+                        <div class="legend-item"><div class="legend-color" style="background:#dc2626; border-radius:50%;"></div><span>Suggestion (Apple)</span></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="details-panel">
+                <h3 class="details-title" id="details-title">Select an Item</h3>
+                <div id="item-details" style="display:none;">
+                    <div class="item-type">
+                        <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24" id="item-icon"></svg>
+                        <span id="item-type-text"></span>
+                    </div>
+                    <div class="item-title" id="item-title-text"></div>
+                    <div class="item-details" id="item-properties"></div>
+                </div>
+                <div id="empty-state">
+                    <div class="empty-state">
+                        <div class="empty-icon">🌳</div>
+                        <p>Click on a leaf or fruit to see details</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 1. INITIALIZE SUPABASE
+        const SUPABASE_URL = 'https://rmadjcrmsyzdmbwqayoh.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_YPg3_NW8sxxDSca7_U8asA_qS7V3d7C';
+        const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let allData = { issues: [], suggestions: [] };
+
+        // 2. FETCH FROM SUPABASE & MAP TO DASHBOARD
+        async function loadData() {
+            try {
+                const { data: records, error } = await db.from('taiwanoki_records').select('*').order('created_at', { ascending: false });
+                if (error) throw error;
+
+                allData.issues = [];
+                allData.suggestions = [];
+
+                records.forEach(record => {
+                    // Look at the status saved from our new form!
+                    const dbStatus = record.status || 'open'; // Default to open if null
+                    const isSuggestion = (dbStatus === 'suggestion');
+
+                    const mappedItem = {
+                        id: record.id,
+                        employeeId: record.employee_id || 'N/A',
+                        firstName: record.name || 'Anonymous',
+                        lastName: '',
+                        department: record.department || 'N/A',
+                        issueType: record.issue_type || 'General',
+                        suggestionType: record.issue_type || 'General',
+                        issueDetail: record.issue_details || 'No details provided.',
+                        suggestion: record.suggestion || record.issue_details || 'No details provided.',
+                        timestamp: record.created_at,
+                        status: dbStatus 
+                    };
+
+                    if (isSuggestion) {
+                        allData.suggestions.push(mappedItem);
+                    } else {
+                        allData.issues.push(mappedItem);
+                    }
+                });
+
+                populateDepartmentFilter(allData);
+                renderData();
+            } catch (err) {
+                console.error("Error loading data from Supabase:", err);
+            }
+        }
+
+        // --- TREE DRAWING ENGINE (Unchanged from original logic) ---
+        function isInsideCanopy(x, y) { const cx = 300, cy = 200, rx = 220, ry = 180; return Math.pow((x - cx) / rx, 2) + Math.pow((y - cy) / ry, 2) <= 1; }
+        function findClosestPointOnCanopy(x, y) { const cx = 300, cy = 200, rx = 220, ry = 180; if (isInsideCanopy(x, y)) { const normalized = Math.pow((x - cx) / rx, 2) + Math.pow((y - cy) / ry, 2); if (normalized > 0.72) { const angle = Math.atan2(y - cy, x - cx); return { x: cx + rx * Math.cos(angle) * 0.85, y: cy + ry * Math.sin(angle) * 0.85 }; } return { x, y }; } const angle = Math.atan2(y - cy, x - cx); return { x: cx + rx * Math.cos(angle) * 0.85, y: cy + ry * Math.sin(angle) * 0.85 }; }
+        function findClosestPointOnGround(x, y) { return { x: Math.max(100, Math.min(500, x)), y: Math.max(475, Math.min(495, y)) }; }
+
+        function createRealisticLeaf(x, y, size, status) {
+            const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+            g.setAttribute('filter', 'url(#shadow)');
+            const width = size * 2.2; const height = size * 3.5;
+            const leafPath = `M ${x} ${y - height/2} C ${x - width/2} ${y - height/3} ${x - width/2} ${y + height/3} ${x} ${y + height/2} C ${x + width/2} ${y + height/3} ${x + width/2} ${y - height/3} ${x} ${y - height/2}`;
+            const leaf = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            leaf.setAttribute('d', leafPath);
+            
+            let fillColor = status === "closed" ? 'url(#leafBrown)' : status === "in-progress" ? 'url(#leafOrange)' : 'url(#leafYellow)'; 
+            let strokeColor = status === "closed" ? '#4a3422' : '#065f46';
+            
+            leaf.setAttribute('fill', fillColor);
+            leaf.setAttribute('stroke', strokeColor);
+            leaf.setAttribute('stroke-width', '1');
+            g.appendChild(leaf);
+            return g;
+        }
+
+        function createRealisticApple(x, y, radius) {
+            const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+            g.setAttribute('filter', 'url(#shadow)');
+            const top = y - radius * 0.75, bottom = y + radius * 0.95, left = x - radius * 0.88, right = x + radius * 0.88;
+            const applePath = `M ${x - 2} ${top} C ${x - 4} ${top - 1} ${x - radius * 0.3} ${top - 2} ${x - radius * 0.3} ${top + 1} Q ${left} ${y - radius * 0.4} ${left} ${y + radius * 0.2} Q ${left} ${bottom - 3} ${x - radius * 0.3} ${bottom} Q ${x} ${bottom + 1} ${x + radius * 0.3} ${bottom} Q ${right} ${bottom - 3} ${right} ${y + radius * 0.2} Q ${right} ${y - radius * 0.4} ${x + radius * 0.3} ${top + 1} C ${x + radius * 0.3} ${top - 2} ${x + 4} ${top - 1} ${x + 2} ${top} Q ${x} ${top - 1} ${x - 2} ${top}`;
+            const apple = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            apple.setAttribute('d', applePath); apple.setAttribute('fill', 'url(#appleRed)');
+            g.appendChild(apple);
+            return g;
+        }
+
+        function makeDraggable(element, initialX, initialY, isGroundLeaf, clickCallback) {
+            let isDragging = false, hasMoved = false, startX = 0, startY = 0, currentTransform = { x: 0, y: 0, rotation: 0 };
+            const transform = element.getAttribute('transform');
+            if (transform) { const match = transform.match(/rotate\(([-\d.]+)/); if (match) currentTransform.rotation = parseFloat(match[1]); }
+
+            const startDrag = (clientX, clientY, e) => { startX = clientX; startY = clientY; isDragging = true; hasMoved = false; element.classList.add('dragging'); e.stopPropagation(); };
+            const moveDrag = (clientX, clientY) => {
+                if (!isDragging) return;
+                if (Math.abs(clientX - startX) > 5 || Math.abs(clientY - startY) > 5) hasMoved = true;
+                const svg = document.querySelector('.tree-svg'), pt = svg.createSVGPoint(); pt.x = clientX; pt.y = clientY;
+                const svgP = pt.matrixTransform(svg.getScreenCTM().inverse());
+                const closestPoint = isGroundLeaf ? findClosestPointOnGround(svgP.x, svgP.y) : findClosestPointOnCanopy(svgP.x, svgP.y);
+                currentTransform.x = closestPoint.x - initialX; currentTransform.y = closestPoint.y - initialY;
+                element.setAttribute('transform', `translate(${currentTransform.x}, ${currentTransform.y}) rotate(${currentTransform.rotation}, ${initialX}, ${initialY})`);
+            };
+            const endDrag = (e) => {
+                if (isDragging) { isDragging = false; element.classList.remove('dragging'); if (!hasMoved && clickCallback) { e.stopPropagation(); e.preventDefault(); clickCallback(); } }
+                hasMoved = false;
+            };
+
+            element.addEventListener('mousedown', (e) => startDrag(e.clientX, e.clientY, e));
+            document.addEventListener('mousemove', (e) => isDragging && moveDrag(e.clientX, e.clientY));
+            document.addEventListener('mouseup', endDrag);
+            element.addEventListener('touchstart', (e) => e.touches.length === 1 && startDrag(e.touches[0].clientX, e.touches[0].clientY, e));
+            document.addEventListener('touchmove', (e) => e.touches.length === 1 && isDragging && moveDrag(e.touches[0].clientX, e.touches[0].clientY));
+            document.addEventListener('touchend', endDrag);
+        }
+
+        function populateDepartmentFilter(data) {
+            const deptSelect = document.getElementById("department-filter"), issueTypeSelect = document.getElementById("issue-type-filter");
+            const departments = new Set([...data.issues.map(i => i.department), ...data.suggestions.map(s => s.department)]);
+            departments.forEach(dep => { if (dep) { const opt = document.createElement("option"); opt.value = dep; opt.textContent = dep; deptSelect.appendChild(opt); } });
+            const issueTypes = new Set([...data.issues.map(i => i.issueType).filter(Boolean), ...data.suggestions.map(s => s.suggestionType || s.issueType).filter(Boolean)]);
+            issueTypes.forEach(type => { const opt = document.createElement("option"); opt.value = type; opt.textContent = type; issueTypeSelect.appendChild(opt); });
+        }
+
+        function renderData() {
+            const employeeIdFilter = document.getElementById("employee-id-filter").value.trim().toLowerCase();
+            const deptFilter = document.getElementById("department-filter").value;
+            const issueTypeFilter = document.getElementById("issue-type-filter").value;
+
+            let issues = allData.issues, suggestions = allData.suggestions;
+
+            if (employeeIdFilter) {
+                issues = issues.filter(i => String(i.employeeId).toLowerCase().includes(employeeIdFilter));
+                suggestions = suggestions.filter(s => String(s.employeeId).toLowerCase().includes(employeeIdFilter));
+            }
+            if (deptFilter) {
+                issues = issues.filter(i => i.department === deptFilter);
+                suggestions = suggestions.filter(s => s.department === deptFilter);
+            }
+            if (issueTypeFilter) {
+                issues = issues.filter(i => i.issueType === issueTypeFilter);
+                suggestions = suggestions.filter(s => (s.suggestionType || s.issueType) === issueTypeFilter);
+            }
+            drawTree(issues, suggestions);
+        }
+
+        function getRandomCanopyPosition() {
+            const cx = 300, cy = 200, rx = 220, ry = 180;
+            let x, y;
+            const angle = Math.random() * 2 * Math.PI;
+            const radiusFactor = 0.3 + Math.random() * 0.45;
+            x = cx + rx * radiusFactor * Math.cos(angle);
+            y = cy + ry * radiusFactor * Math.sin(angle);
+            return { x, y };
+        }
+
+        function getRandomGroundPosition() { return { x: 300 + (Math.random() - 0.5) * 400, y: 485 + (Math.random() - 0.5) * 15 }; }
+
+        function drawTree(issues, suggestions) {
+            const leavesContainer = document.getElementById('leaves-container'), fruitsContainer = document.getElementById('fruits-container');
+            leavesContainer.innerHTML = ""; fruitsContainer.innerHTML = "";
+
+            issues.forEach((issue) => {
+                const pos = issue.status === 'closed' ? getRandomGroundPosition() : getRandomCanopyPosition();
+                const leafGroup = createRealisticLeaf(pos.x, pos.y, 12, issue.status);
+                leafGroup.classList.add('leaf');
+                const rotation = issue.status === 'closed' ? 70 + Math.random() * 40 : -40 + Math.random() * 80;
+                leafGroup.setAttribute('transform', `rotate(${rotation}, ${pos.x}, ${pos.y})`);
+                leafGroup.addEventListener('click', (e) => { e.stopPropagation(); showDetails(issue, 'issue'); });
+                makeDraggable(leafGroup, pos.x, pos.y, issue.status === 'closed', () => showDetails(issue, 'issue'));
+                leavesContainer.appendChild(leafGroup);
+            });
+
+            suggestions.forEach((suggestion) => {
+                const pos = getRandomCanopyPosition();
+                const appleGroup = createRealisticApple(pos.x, pos.y, 16);
+                appleGroup.classList.add('fruit');
+                appleGroup.addEventListener('click', (e) => { e.stopPropagation(); showDetails(suggestion, 'suggestion'); });
+                makeDraggable(appleGroup, pos.x, pos.y, false, () => showDetails(suggestion, 'suggestion'));
+                fruitsContainer.appendChild(appleGroup);
+            });
+
+            updateStats(issues, suggestions);
+        }
+
+        document.getElementById("apply-filters").addEventListener("click", renderData);
+        document.getElementById("clear-filters").addEventListener("click", () => {
+            document.getElementById("employee-id-filter").value = "";
+            document.getElementById("department-filter").value = "";
+            document.getElementById("issue-type-filter").value = "";
+            renderData();
+        });
+
+        function updateStats(issues, suggestions) {
+            document.getElementById("open-issues").textContent = issues.filter(i => i.status === "open").length;
+            document.getElementById("in-progress").textContent = issues.filter(i => i.status === "in-progress").length;
+            document.getElementById("closed-issues").textContent = issues.filter(i => i.status === "closed").length;
+            document.getElementById("suggestions").textContent = suggestions.length;
+        }
+
+        function showDetails(item, type) {
+            document.getElementById('details-title').textContent = 'Item Details';
+            document.getElementById('empty-state').style.display = 'none';
+            document.getElementById('item-details').style.display = 'block';
+
+            const typeElement = document.getElementById('item-type-text'), iconElement = document.getElementById('item-icon');
+
+            if (type === 'issue') {
+                typeElement.textContent = 'Issue';
+                iconElement.innerHTML = `<circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" fill="none"/><line x1="12" y1="8" x2="12" y2="12" stroke="currentColor" stroke-width="2"/><line x1="12" y1="16" x2="12.01" y2="16" stroke="currentColor" stroke-width="2"/>`;
+                document.getElementById('item-title-text').textContent = item.issueType;
+                renderProperties([
+                    { label: 'Employee ID', value: item.employeeId },
+                    { label: 'Reported by', value: item.firstName },
+                    { label: 'Department', value: item.department },
+                    { label: 'Status', value: item.status.toUpperCase() },
+                    { label: 'Date', value: new Date(item.timestamp).toLocaleDateString('en-GB') },
+                    { label: 'Detail', value: item.issueDetail, fullWidth: true }
+                ]);
+            } else {
+                typeElement.textContent = 'Suggestion';
+                iconElement.innerHTML = `<circle cx="12" cy="9" r="7" stroke="currentColor" stroke-width="2" fill="none"/><polyline points="9,22 12,18 15,22" stroke="currentColor" stroke-width="2" fill="none"/>`;
+                document.getElementById('item-title-text').textContent = item.suggestionType;
+                renderProperties([
+                    { label: 'Employee ID', value: item.employeeId },
+                    { label: 'Suggested by', value: item.firstName },
+                    { label: 'Department', value: item.department },
+                    { label: 'Date', value: new Date(item.timestamp).toLocaleDateString('en-GB') },
+                    { label: 'Detail', value: item.suggestion, fullWidth: true }
+                ]);
+            }
+        }
+
+        function renderProperties(props) {
+            const container = document.getElementById('item-properties');
+            container.innerHTML = '';
+            props.forEach(p => {
+                const row = document.createElement('div');
+                row.className = 'detail-row';
+                if (p.fullWidth) {
+                    row.style.flexDirection = 'column'; row.style.alignItems = 'flex-start';
+                    row.innerHTML = `<span class="detail-label">${p.label}</span><span class="detail-value full-width">${p.value}</span>`;
+                } else {
+                    row.innerHTML = `<span class="detail-label">${p.label}</span><span class="detail-value">${p.value}</span>`;
+                }
+                container.appendChild(row);
+            });
+        }
+
+        // Boot
+        loadData();
+
+        // Collapsible filter
+        const toggleBtn = document.getElementById("toggle-filters");
+        toggleBtn.addEventListener("click", () => {
+            const isOpen = document.querySelector(".filters").classList.toggle("open");
+            toggleBtn.textContent = isOpen ? "🔽 Hide Filters" : "🔍 Show Filters";
+        });
+    </script>
+</body>
+</html>

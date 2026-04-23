@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0021a6">
+    <title>LogIn - Demo Sandbox</title>
+    <style>
+        /* COMPRESSED CSS */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(115deg, black, #334155); min-height: 100vh; display: block; padding: 20px; text-align: center; }
+        .main-container { width: 100%; max-width: 450px; margin: 0 auto; background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(10px); border-radius: 20px; border: 1px solid rgba(255, 255, 255, 0.2); box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3); padding: 40px; text-align: center; }
+        .logo { margin-top: 10px; margin-bottom: 20px; padding: 10px; border-radius: 15px; display: inline-block; }
+        .logo img { display: block; width: 100%; height: auto; max-width: 300px; }
+        h2 { color: #ffffff; font-size: 32px; font-weight: 300; margin-bottom: 8px; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); }
+        h3 { color: #cccccc; font-size: 16px; font-weight: 300; margin-bottom: 40px; }
+        .input-group { margin-bottom: 20px; }
+        .input-group input { width: 100%; padding: 16px 20px; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 12px; color: #ffffff; font-size: 16px; outline: none; transition: all 0.3s ease; }
+        .input-group input::placeholder { color: rgba(255, 255, 255, 0.7); }
+        .input-group input:focus { border-color: rgba(255, 255, 255, 0.6); background: rgba(255, 255, 255, 0.15); box-shadow: 0 0 15px rgba(255, 255, 255, 0.1); }
+        .forgot-password { text-align: right; margin-bottom: 25px; }
+        .forgot-password a { color: #cccccc; text-decoration: none; font-size: 14px; transition: color 0.3s ease; }
+        .forgot-password a:hover { color: #ffffff; }
+        .login-button { width: 100%; padding: 16px; background: linear-gradient(135deg, #000000 0%, #333333 50%, #555555 100%); color: #ffffff; border: none; border-radius: 12px; font-size: 18px; font-weight: 600; cursor: pointer; transition: all 0.3s ease; text-transform: uppercase; letter-spacing: 1px; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3); margin-bottom: 25px; }
+        .login-button:hover { transform: translateY(-2px); box-shadow: 0 12px 25px rgba(0, 0, 0, 0.4); background: linear-gradient(135deg, #1a1a1a 0%, #404040 50%, #666666 100%); }
+        .signup { padding-top: 20px; border-top: 1px solid rgba(255, 255, 255, 0.2); }
+        .signup h5 { color: #cccccc; font-size: 14px; margin-bottom: 10px; font-weight: 300; }
+        .signup a { color: #ffffff; text-decoration: none; font-weight: 500; transition: color 0.3s ease; }
+        .signup a:hover { color: #cccccc; }
+        .footer { position: fixed; bottom: 0; left: 0; width: 100%; background: linear-gradient(135deg, #000000 0%, #333333 100%); color: #cccccc; text-align: center; padding: 15px; z-index: 1000; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+        .footer p { font-size: 14px; font-weight: 300; }
+        @media (max-width: 768px) { .main-container { padding: 30px 20px; } h2 { font-size: 28px; } .logo { padding: 15px; } }
+        .login-button.loading { opacity: 0.7; pointer-events: none; }
+    </style>
+</head>
+<body>
+    <div style="width:100%; text-align:center; margin-top:40px; margin-bottom:10px;">
+        <div class="logo">
+            <img src="pictures/new_logo.png" alt="Company Logo" onerror="this.src='https://via.placeholder.com/300x100?text=NSSB+Logo'">
+        </div>
+        <div class="main-container">
+               
+            <h2>Welcome Back</h2>
+            <h3>Login to your account (Demo Mode)</h3>
+            
+            <form id="loginForm">
+                <div class="input-group">
+                    <input type="text" id="username" placeholder="Username (e.g., demo1)" required>
+                </div>
+                <div class="input-group">
+                    <input type="password" id="password" placeholder="Password" required>
+                </div>
+                <div class="forgot-password">
+                    <a href="#" id="forgotPasswordLink">Forgot Password?</a>
+                </div>
+                <button type="submit" id="login" class="login-button">LOGIN</button>
+                <div class="signup">
+                    <h5>Don't have an account yet?</h5>
+                    <a href="#" id="signupLink">Sign Up</a>
+                </div>
+            </form>
+        </div>
+        
+        <div class="footer">
+            <p>&copy; NAMICOH SURIA SDN BHD NSSB</p>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const loginButton = document.getElementById('login');
+            loginButton.classList.add('loading');
+            loginButton.textContent = 'LOGGING IN...';
+
+            const user = document.getElementById('username').value.trim().toLowerCase();
+            const pass = document.getElementById('password').value.trim();
+
+            // Array of valid demo accounts
+            const validAccounts = [
+                'demo1', 'demo2', 'demo3', 'demo4', 'demo5', 
+                'demo6', 'demo7', 'demo8', 'demo9', 'demo10'
+            ];
+
+            // Fake a tiny bit of loading time to make it feel like a real login
+            setTimeout(() => {
+                if (validAccounts.includes(user) && pass === user) {
+                    // Success! Save the name to local storage so home.html can read it
+                    localStorage.setItem("loggedInPIC", user.toUpperCase());
+                    
+                    // Redirect straight to the home sandbox
+                    window.location.href = 'home.html';
+                } else {
+                    // Fail
+                    alert("Invalid Demo Credentials.\n\nHint: Use username 'demo1' through 'demo10' with the matching password.");
+                    loginButton.classList.remove('loading');
+                    loginButton.textContent = 'LOGIN';
+                }
+            }, 800);
+        });
+
+        // Disable secondary links for the demo
+        document.getElementById('forgotPasswordLink').addEventListener('click', function(e) {
+            e.preventDefault();
+            alert("🔒 Password reset is disabled in Demo Mode.");
+        });
+
+        document.getElementById('signupLink').addEventListener('click', function(e) {
+            e.preventDefault();
+            alert("🔒 Sign Up is disabled in Demo Mode.");
+        });
+    </script>
+</body>
+</html>
